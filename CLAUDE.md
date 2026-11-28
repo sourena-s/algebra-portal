@@ -19,6 +19,14 @@ The page and its code are in `index.html` (~660 KB). Large assets live beside it
 - After it comes the main `<script type="module">` with all scene code.
 - Long lines still hold `NOOS_DATA` and the amygdala voxel data `AMY_VOX` (~22 KB).
 
+## Rendering and look
+
+- **Post chain** (after the renderer): `RenderPass`, then `SoftBloom` (three's `UnrealBloomPass` with its last step removed: the bloom stays in its own buffer, and its bright pass drops NaN and infinite pixels), then `lens`, the one full-resolution pass that finishes the picture: it adds the bloom, a chromatic fringe toward the corners, a short radial smear while a page turns fast (`uWarp`, set from the speed of `Sd` in the frame loop), a vignette, the tone curve and colour space, a slight lift of the blacks and a film grain that also dithers the dark gradients. There is no `OutputPass`, and the canvas has no multisampling (only one quad reaches it).
+- **Quality governor** (`GOV`, `govern`, `setPR`): trims the drawing resolution between `PR_MIN` and `PR_MAX` when frames run slow, checks that the trim helped (otherwise it restores the resolution and stands down, as under a browser's 30 fps power cap), and creeps back up after ten smooth seconds. Anything sized from the pixel ratio must follow `setPR` (it already resizes the composer, the lens and the cosmos glow).
+- **Depth of field**: the particle shader spreads a point away from the plane of focus (through `controls.target`, `uCamD`) into a soft disc and shares its light over it (`uDof`, `vBok`). The aperture per chapter is `DOF[]` (0 for the Earth, small for the plot, 0 for the repair map).
+- **Sky**: the backdrop is a coarse grid whose corners carry faint world-anchored clouds (`SKY`); the glow and cloud colours per chapter are `MOOD[]`, blended by `stageW`. The stars follow a steep brightness law; round the Earth the brightest carry a halo and spikes (`uSpike`). `MOTES` are a few hundred specks adrift from the neuron to the helix, seen through the same lens (`MOTE[]` sets how many per chapter).
+- **Polish** (the last block of the stylesheet): looks only. From the Earth on, the wordmark recedes to a signature and its motto folds away (`body[data-mode]:not([data-mode=cosmos])`), and the chapter's title (`.plate`) leads. It adds no text, so the dictionaries are untouched.
+
 ## Working on it
 
 - **Never read the file whole, and never print the long data lines.** Some lines are tens of KB. Use `grep -n` to find code, and read with `offset`/`limit`. Pipe output through `cut -c1-200` when a match could land on a data line.

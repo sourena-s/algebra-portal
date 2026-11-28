@@ -615,6 +615,46 @@ body.rtl .plabel small{margin:0 6px 0 0}
   .anim,.mark span,.reg{opacity:1!important;transform:none!important;filter:none!important;scale:1!important}
   html{scroll-snap-type:none}
 }
+
+/* ---------------------------------------------------------------- polish
+   Looks only: no text of its own, and nothing the script measures is moved. The header steps back after the opening chapter and
+   the chapter's own title leads; the cards gain a little depth; the player answers the pointer. */
+/* the header: full size on the opening chapter; from the Earth on, the wordmark recedes to a signature and its motto folds away,
+   so the chapter's title and the scene have the room (the motto and the size return with the opening chapter) */
+.hud-tl{--mk:clamp(38px,4.9vw,66px)}
+.hud-tl::before{content:"";position:absolute;z-index:-1;inset:-48px -110px -70px -48px;background:radial-gradient(115% 100% at 0 0,rgba(4,6,11,.6),rgba(4,6,11,.28) 45%,transparent 72%);pointer-events:none}
+.mark{font-size:var(--mk);transform-origin:0 0;transition:transform 1.05s var(--ease),margin-bottom 1.05s var(--ease)}
+.tag{max-height:3.6em;overflow:hidden;transition:max-height .9s var(--ease),margin-top .9s var(--ease),visibility 0s}
+body[data-mode]:not([data-mode=cosmos]) .mark{transform:scale(.56);margin-bottom:calc(var(--mk)*-.42)}
+body[data-mode]:not([data-mode=cosmos]) .tag{max-height:0;margin-top:0;visibility:hidden;transition:max-height .9s var(--ease),margin-top .9s var(--ease),visibility 0s .9s}
+/* the chapter's title: no longer a caption but the line the page is read by */
+.plate{height:25px;margin:15px 0 9px}
+.plate > span{font-size:16.5px;font-weight:300;letter-spacing:.15em;line-height:25px;color:var(--bone)}
+.plate .ch{transition:transform .8s var(--ease),opacity .8s var(--ease)}
+.lede p{color:rgba(236,230,218,.78)}
+body.rtl .plate > span{font-size:18px;font-weight:400}
+/* cards: a faint sheen along the top edge and a soft fall of shadow, so they sit above the scene rather than on it */
+.inspector,.explore,.consent{background:linear-gradient(180deg,rgba(15,20,34,.74),rgba(6,9,18,.7));box-shadow:inset 0 1px 0 rgba(236,230,218,.08),0 26px 54px -30px rgba(0,0,0,.95)}
+.langs button{box-shadow:inset 0 1px 0 rgba(236,230,218,.06)}
+/* the player */
+#stepRow{box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 18px 40px -16px rgba(0,0,0,.75)}
+#stepRow .step-b{transition:background .25s,color .25s,scale .2s var(--ease)}
+#stepRow .step-b:hover:not(:disabled),#stepRow .step-b:focus-visible{background:rgba(236,230,218,.1);color:var(--bone)}
+#stepRow .step-b:active:not(:disabled){scale:.9}
+#stepRow .st-lbl{transition:color .35s,letter-spacing .6s var(--ease)}
+#stepRow:hover .st-lbl,#stepRow.scrub .st-lbl{color:rgba(236,230,218,.72);letter-spacing:.5em}
+#stepRow .st-thumb{box-shadow:0 0 0 0 rgba(236,230,218,0);transition:transform .2s,background .2s,box-shadow .3s}
+#stepRow:hover .st-thumb,#stepRow.scrub .st-thumb{background:var(--bone);box-shadow:0 0 10px 1px rgba(236,230,218,.5)}
+/* the splash: its one word, over a line of light that breathes while the scene is built */
+#loader::after{content:"";width:132px;height:1px;background:linear-gradient(90deg,transparent,rgba(236,230,218,.7),transparent);animation:ldSweep 1.8s ease-in-out infinite}
+@keyframes ldSweep{0%,100%{transform:scaleX(.12);opacity:.25}50%{transform:scaleX(1);opacity:1}}
+@media (max-width:760px){
+  .plate{height:21px;margin:12px 0 8px}
+  .plate > span{font-size:13.5px;letter-spacing:.13em;line-height:21px}
+  body.rtl .plate > span{font-size:15px}
+  .hud-tl::before{inset:-40px -40px -50px -40px}
+}
+@media (prefers-reduced-motion:reduce){ #loader::after{animation:none} }
 </style>
 
 <canvas id="gl" tabindex="-1" aria-label="Interactive 3D scene: from the Laniakea supercluster and the Milky Way down to Earth, which shrinks into the nucleus of a neuron; then the brain and its seven resting-state networks; both amygdalae light up and are lifted out into a tube, their nuclei sorted by laser; one nucleus and its DNA, read in one well of a SMRT Cell, whose wells rise into the Empire State Building; then a 3D Manhattan plot of Alzheimer's disease, a DNA double helix with its lesions and a map of DNA repair genes"></canvas>
@@ -900,7 +940,6 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
@@ -1171,9 +1210,11 @@ const altScale = r => Math.min(3.2, 1 + 0.467 * Math.log(1 + Math.max(0, r - RE)
 // ---------------------------------------------------------------- renderer
 const canvas = $('gl');
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
+// (no multisampling on the canvas itself: the scene is drawn into the composer's own buffers, and only one finished quad reaches it)
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); }
 catch (e) { fail('This page needs WebGL 2, which is turned off or unsupported in this browser.'); throw e; }
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+const PR_MAX = Math.min(devicePixelRatio || 1, 2), PR_MIN = Math.min(PR_MAX, Math.max(.8, PR_MAX*.55));
+renderer.setPixelRatio(PR_MAX);
 renderer.setClearColor(0x04060B, 1);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = .95;
@@ -1196,20 +1237,104 @@ canvas.addEventListener('wheel', e => {
   if (typeof netWheel === 'function' && netWheel(e)){ e.preventDefault(); e.stopImmediatePropagation(); }
 }, { capture: true, passive: false });
 
+// Post: the scene, its bloom, then one "lens" pass that finishes the picture (so only one full-screen pass runs at full resolution):
+// the bloom added, a chromatic fringe toward the corners, a short radial smear while a chapter turns, a vignette, the tone curve,
+// a light grade and a fine film grain that also dithers the dark gradients.
+class SoftBloom extends UnrealBloomPass {
+  constructor(...a){
+    super(...a);
+    // a NaN or an infinity in one pixel would be spread by the blur chain into a flickering black square: the bright pass drops them
+    this.materialHighPassFilter.fragmentShader = `uniform sampler2D tDiffuse; uniform vec3 defaultColor; uniform float defaultOpacity, luminosityThreshold, smoothWidth; varying vec2 vUv;
+      bool bad(float x){ return (floatBitsToUint(x) & 0x7f800000u) == 0x7f800000u; }
+      void main(){ vec4 t = texture2D(tDiffuse, vUv); if (bad(t.r) || bad(t.g) || bad(t.b)) t = vec4(0.); t.rgb = min(t.rgb, vec3(256.));
+        float v = dot(t.rgb, vec3(.2126729, .7151522, .0721750));
+        gl_FragColor = mix(vec4(defaultColor, defaultOpacity), vec4(t.rgb, 1.), smoothstep(luminosityThreshold, luminosityThreshold + smoothWidth, v)); }`;
+    this.materialHighPassFilter.needsUpdate = true;
+  }
+  get texture(){ return this.renderTargetsHorizontal[0].texture; }
+  // as UnrealBloomPass.render (three r170), without its last step: the bloom is left in its own buffer for the lens pass to add
+  render(renderer, writeBuffer, readBuffer){
+    renderer.getClearColor(this._oldClearColor); this.oldClearAlpha = renderer.getClearAlpha();
+    const oldAutoClear = renderer.autoClear; renderer.autoClear = false; renderer.setClearColor(this.clearColor, 0);
+    this.highPassUniforms.tDiffuse.value = readBuffer.texture; this.highPassUniforms.luminosityThreshold.value = this.threshold;
+    this.fsQuad.material = this.materialHighPassFilter; renderer.setRenderTarget(this.renderTargetBright); renderer.clear(); this.fsQuad.render(renderer);
+    let input = this.renderTargetBright;
+    for (let i = 0; i < this.nMips; i++){
+      const m = this.separableBlurMaterials[i]; this.fsQuad.material = m;
+      m.uniforms.colorTexture.value = input.texture; m.uniforms.direction.value = UnrealBloomPass.BlurDirectionX;
+      renderer.setRenderTarget(this.renderTargetsHorizontal[i]); renderer.clear(); this.fsQuad.render(renderer);
+      m.uniforms.colorTexture.value = this.renderTargetsHorizontal[i].texture; m.uniforms.direction.value = UnrealBloomPass.BlurDirectionY;
+      renderer.setRenderTarget(this.renderTargetsVertical[i]); renderer.clear(); this.fsQuad.render(renderer);
+      input = this.renderTargetsVertical[i];
+    }
+    const c = this.compositeMaterial; this.fsQuad.material = c;
+    c.uniforms.bloomStrength.value = this.strength; c.uniforms.bloomRadius.value = this.radius; c.uniforms.bloomTintColors.value = this.bloomTintColors;
+    renderer.setRenderTarget(this.renderTargetsHorizontal[0]); renderer.clear(); this.fsQuad.render(renderer);
+    renderer.setClearColor(this._oldClearColor, this.oldClearAlpha); renderer.autoClear = oldAutoClear;
+  }
+}
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-// a NaN or an infinity in one pixel would be spread by the bloom's blur chain into a flickering black square: clear them first
-composer.addPass(new ShaderPass({ uniforms: { tDiffuse: { value: null } },
-  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }`,
-  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
-    bool bad(float x){ return (floatBitsToUint(x) & 0x7f800000u) == 0x7f800000u; }
-    void main(){ vec4 c = texelFetch(tDiffuse, ivec2(gl_FragCoord.xy), 0);
-      if (bad(c.r) || bad(c.g) || bad(c.b) || bad(c.a)) c = vec4(0.);
-      gl_FragColor = vec4(min(c.rgb, vec3(256.)), clamp(c.a, 0., 1.)); }` }));
-const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.6, 0.5, 0.26);
+const bloom = new SoftBloom(new THREE.Vector2(512, 512), 0.6, 0.5, 0.26);
 bloom.highPassUniforms.smoothWidth.value = 0.3;    // soft knee: points near the threshold fade their halo instead of popping it
 composer.addPass(bloom);
-composer.addPass(new OutputPass());
+const lens = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, tBloom: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 },
+    uCA: { value: 1.2 }, uWarp: { value: 0 }, uVig: { value: .26 }, uGrain: { value: RM ? .012 : .03 }, uLift: { value: new THREE.Vector3(.004, .006, .011) } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }`,
+  fragmentShader: `uniform sampler2D tDiffuse, tBloom; uniform vec2 uRes; uniform float uTime, uCA, uWarp, uVig, uGrain; uniform vec3 uLift; varying vec2 vUv;
+    bool bad(float x){ return (floatBitsToUint(x) & 0x7f800000u) == 0x7f800000u; }
+    vec3 shot(vec2 uv){ vec3 c = textureLod(tDiffuse, uv, 0.).rgb; if (bad(c.r) || bad(c.g) || bad(c.b)) c = vec3(0.); return min(c, vec3(256.)); }
+    float h21(vec2 p){ uvec2 q = uvec2(ivec2(p))*uvec2(1597334673u, 3812015801u); return float((q.x ^ q.y)*1597334673u)*(1./4294967295.); }   // (an integer hash: no pattern)
+    void main(){
+      float asp = uRes.x/uRes.y; vec2 q = vUv - .5, qa = vec2(q.x*asp, q.y);
+      float r2 = dot(qa, qa)/(.25*asp*asp + .25);                      // 0 at the centre, 1 in the corners
+      // the fringe: red and blue part by a pixel or so toward the corners; in the middle of the picture it costs nothing
+      float px = (uCA + uWarp*5.)*r2*r2; vec3 col;
+      if (px < .4) col = shot(vUv);
+      else { vec2 d = normalize(qa)*px/uRes.y; d.x /= asp; col = vec3(shot(vUv + d).r, shot(vUv).g, shot(vUv - d).b); }
+      if (uWarp > .004){                                               // a chapter is turning: a short smear toward the centre, strongest at the edges
+        vec3 acc = col; float w = 1.;
+        for (int i = 1; i <= 4; i++){ float t = float(i)*.25, k = 1. - .75*t; acc += shot(vUv - q*(uWarp*.05*t*(.25 + r2)))*k; w += k; }
+        col = mix(col, acc/w, min(1., uWarp*1.6));
+      }
+      col += texture2D(tBloom, vUv).rgb;
+      col *= 1. - uVig*smoothstep(.1, 1.05, r2);                       // vignette, in scene light: highlights roll off, shadows deepen
+      gl_FragColor = vec4(col, 1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      vec3 g = gl_FragColor.rgb; float l = dot(g, vec3(.2126, .7152, .0722));
+      g += uLift*(1. - l)*(1. - l);                                    // the blacks lifted a touch, toward blue
+      g = mix(g, g*g*(3. - 2.*g), .1);                                 // and a slightly firmer curve
+      g += (h21(gl_FragCoord.xy + floor(uTime*24.)*vec2(37., 17.)) - .5)*uGrain*(1. - .55*l);   // grain, renewed 24 times a second
+      gl_FragColor = vec4(g, 1.);
+    }` });
+lens.uniforms.tBloom.value = bloom.texture;
+composer.addPass(lens);
+// Quality governor: holds the frame rate by trimming the drawing resolution (never the scene itself). It steps down after about a
+// second of slow frames and checks that the step helped: if the frames are no shorter, resolution was never the limit (a browser
+// holding to 30 frames a second to save power, or a busy processor), so it gives the resolution back and stands down. It creeps
+// back up only after ten smooth seconds, a few times at most, so it cannot oscillate.
+const GOV = { pr: PR_MAX, ema: 16.7, slow: 0, good: 0, ups: 0, t: 0, was: 0, probe: 0, off: false };
+function setPR(pr){
+  GOV.pr = pr; GOV.t = performance.now(); GOV.slow = GOV.good = 0;
+  renderer.setPixelRatio(pr); composer.setPixelRatio(pr); U.uPR.value = pr;
+  lens.uniforms.uRes.value.set(innerWidth*pr, innerHeight*pr); lens.uniforms.uCA.value = 1.2*pr;
+  if (typeof sizeGlow === 'function') sizeGlow();
+}
+function govern(ms, tNow){
+  if (GOV.off || document.hidden || ms > 250) return;                  // (a hidden or stalled tab says nothing about the GPU)
+  GOV.ema += (ms - GOV.ema)*.1;
+  if (tNow - GOV.t < 1500) return;                                     // let a change settle
+  if (GOV.probe){
+    if (GOV.ema > GOV.was*.9){ setPR(GOV.probe); GOV.off = true; return; }
+    GOV.probe = 0;
+  }
+  if (GOV.ema > 23.5){ if (++GOV.slow > 36 && GOV.pr > PR_MIN + .01){ GOV.was = GOV.ema; const prev = GOV.pr; setPR(Math.max(PR_MIN, GOV.pr*.82)); GOV.probe = prev; } }
+  else GOV.slow = Math.max(0, GOV.slow - 2);
+  if (GOV.ema < 18.2){ if (++GOV.good > 600 && GOV.pr < PR_MAX - .01 && GOV.ups < 3){ GOV.ups++; setPR(Math.min(PR_MAX, GOV.pr*1.15)); } }
+  else GOV.good = 0;
+}
 
 const U = {
   uTime: { value: 0 }, uMorph: { value: 0 }, uDna: { value: 0 }, uGw: { value: 0 }, uGone: { value: 0 }, uBg: { value: 0 }, uPR: { value: renderer.getPixelRatio() }, uScale: { value: 800 },
@@ -1218,36 +1343,48 @@ const U = {
 };
 
 // ---------------------------------------------------------------- backdrop
+// A sky, not a flat ground: a dim glow behind the subject and, around it, faint clouds that belong to the world (they turn as
+// the view turns). Both take their colour from the chapter (MOOD, blended in the frame loop). The clouds are worked out at the
+// corners of a coarse grid and interpolated, so they cost the pixels nothing; the lens pass's grain keeps the gradients smooth.
+const SKY = { uInner: { value: new THREE.Vector3(.0065, .0105, .0225) }, uCloud: { value: new THREE.Vector3(.006, .007, .016) }, uAmt: { value: 1 }, uSpike: { value: 0 },
+  uAspect: { value: 1 }, uTan: { value: Math.tan(35/2*Math.PI/180) }, uRot: { value: new THREE.Matrix3() } };
 {
   const m = new THREE.ShaderMaterial({
-    uniforms: { uTime: U.uTime, uMorph: U.uBg, uDna: U.uDna, uGw: U.uGw, uAspect: { value: 1 } },   // (uMorph here: past the Earth)
-    vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,1.,1.); }`,
-    fragmentShader: `
-      varying vec2 vUv; uniform float uTime, uMorph, uDna, uGw, uAspect;
-      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+    uniforms: { uTime: U.uTime, ...SKY },
+    vertexShader: `varying vec2 vUv; varying vec3 vCloud; uniform float uTime, uAspect, uTan, uAmt; uniform mat3 uRot; uniform vec3 uCloud;
+      float h3(vec3 p){ p = fract(p*vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y)*p.z); }
+      float vn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f);
+        return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
+                   mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
+      void main(){ vUv = uv; gl_Position = vec4(position.xy, 1., 1.);
+        vec3 d = uRot*normalize(vec3(position.x*uTan*uAspect, position.y*uTan, -1.));      // this corner's direction in the world
+        vec3 q = d*2.1 + vec3(0., uTime*.004, 0.);
+        float n = .55*vn(q) + .3*vn(q*2.03 + 7.1) + .15*vn(q*4.1 + 19.7);
+        float c = smoothstep(.42, .78, n);
+        vCloud = uCloud*(c*c*uAmt)*mix(vec3(1.), vec3(1.25, .9, .8), vn(q*.7 + 3.3)); }`,
+    fragmentShader: `varying vec2 vUv; varying vec3 vCloud; uniform float uAspect; uniform vec3 uInner;
       void main(){
         vec2 p = vUv - vec2(.5,.54); p.x *= uAspect;
-        float r = length(p);
-        vec3 inner = mix(mix(mix(vec3(.0065,.0105,.0225), vec3(.0115,.0065,.0165), uMorph), vec3(.004,.011,.016), uDna), vec3(.0105,.0068,.0085), uGw);
-        vec3 c = mix(inner, vec3(.0012,.0018,.0036), smoothstep(0., .9, r));
-        c += (h(vUv*vec2(1731.,977.) + fract(uTime)*37.) - .5) * .0035;
-        gl_FragColor = vec4(c, 1.);
+        vec3 c = mix(uInner, vec3(.0012,.0018,.0036), smoothstep(0., .9, length(p)));
+        gl_FragColor = vec4(c + vCloud, 1.);
       }`,
     depthTest: false, depthWrite: false
   });
-  const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m);
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2, 56, 36), m);
   q.frustumCulled = false; q.renderOrder = -10; scene.add(q);
-  U.uAspect = m.uniforms.uAspect;
+  U.uAspect = SKY.uAspect;
 }
 
 // ---------------------------------------------------------------- stars
+// Many faint, few bright (a steep law, as in the sky), in the colours of their temperatures; they twinkle slightly, and round
+// the Earth the brightest carry a soft halo and four fine spikes, like a telescope's (further in, they are specks again).
 {
-  const N = 2600, pos = new Float32Array(N*3), rnd = new Float32Array(N*2), c = new Float32Array(N*3);
-  const tints = [col('#FFFFFF'), col('#CFE0FF'), col('#FFE7C4'), col('#FFD2C0')];
+  const N = 3400, pos = new Float32Array(N*3), rnd = new Float32Array(N*2), c = new Float32Array(N*3);
+  const tints = [col('#FFFFFF'), col('#CFE0FF'), col('#BFD4FF'), col('#FFE7C4'), col('#FFD2C0'), col('#FFF4E8')];
   for (let i = 0; i < N; i++){
     const u = Math.random()*2 - 1, t = Math.random()*Math.PI*2, r = 60 + Math.random()*60, s = Math.sqrt(1 - u*u);
     pos.set([r*s*Math.cos(t), r*u, r*s*Math.sin(t)], i*3);
-    rnd.set([Math.pow(Math.random(), 3.2), Math.random()*6.28], i*2);
+    rnd.set([Math.pow(Math.random(), 4.2), Math.random()*6.28], i*2);
     const k = tints[(Math.random()*tints.length)|0]; c.set([k.r, k.g, k.b], i*3);
   }
   const g = new THREE.BufferGeometry();
@@ -1255,15 +1392,54 @@ const U = {
   g.setAttribute('aR', new THREE.BufferAttribute(rnd, 2));
   g.setAttribute('aC', new THREE.BufferAttribute(c, 3));
   const m = new THREE.ShaderMaterial({
-    uniforms: { uTime: U.uTime, uPR: U.uPR, uCosV: U.uCosV },
-    vertexShader: `attribute vec2 aR; attribute vec3 aC; varying vec3 vC; varying float vA; uniform float uTime, uPR, uCosV;
+    uniforms: { uTime: U.uTime, uPR: U.uPR, uCosV: U.uCosV, uSpike: SKY.uSpike },
+    vertexShader: `attribute vec2 aR; attribute vec3 aC; varying vec3 vC; varying float vA; varying float vB; uniform float uTime, uPR, uCosV, uSpike;
       void main(){ vec4 mv = modelViewMatrix*vec4(position,1.); gl_Position = projectionMatrix*mv;
-        vA = (.25 + .75*aR.x) * (.75 + .25*sin(uTime*(.6+aR.x*2.) + aR.y)) * (.15 + .85*uCosV);
-        vC = aC; gl_PointSize = (1. + 2.2*aR.x) * uPR; }`,
-    fragmentShader: `varying vec3 vC; varying float vA; void main(){ vec2 c=gl_PointCoord-.5; float d=dot(c,c)*4.; if(d>1.) discard; gl_FragColor=vec4(vC, vA*exp(-d*3.)); }`,
+        float tw = .8 + .2*sin(uTime*(.6 + aR.x*2.) + aR.y)*sin(uTime*.37 + aR.y*3.1);
+        vB = smoothstep(.55, .95, aR.x)*uCosV*uSpike;                     // the brightest few: stars proper round the Earth, plain points elsewhere
+        vA = (.2 + .8*aR.x)*tw*(.15 + .85*uCosV);
+        vC = aC; gl_PointSize = (1. + 2.4*aR.x + 9.*vB)*uPR; }`,
+    fragmentShader: `varying vec3 vC; varying float vA; varying float vB;
+      void main(){ vec2 c = gl_PointCoord - .5; float d = dot(c,c)*4.; if (d > 1.) discard;
+        float a = exp(-d*3.);
+        if (vB > 0.){ vec2 q = abs(c)*2.; float core = exp(-d*38.), spike = exp(-min(q.x, q.y)*46.)*(1. - sqrt(d))*.55; a = mix(a, core*1.6 + exp(-d*6.)*.18 + spike, vB); }
+        gl_FragColor = vec4(vC, vA*a); }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
   });
   const s = new THREE.Points(g, m); s.frustumCulled = false; scene.add(s);
+}
+
+// ---------------------------------------------------------------- motes
+// A few hundred specks adrift in the space of the small chapters (from the brain down to the helix). They are lit like the
+// particles and seen through the same lens, so those near the camera are large, faint discs that slide past as the view turns:
+// they give the scene its depth and its scale.
+const MOTES = { uOn: { value: 0 }, uDof: { value: 0 }, uCamD: { value: 5 }, uTarget: { value: new THREE.Vector3() } };
+{
+  const N = 320, pos = new Float32Array(N*3), rnd = new Float32Array(N*3);
+  for (let i = 0; i < N; i++){ pos.set([Math.random(), Math.random(), Math.random()], i*3); rnd.set([Math.random(), Math.random(), Math.random()], i*3); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('aRnd', new THREE.BufferAttribute(rnd, 3));
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uTime: U.uTime, uPR: U.uPR, uScale: U.uScale, ...MOTES },
+    vertexShader: `attribute vec3 aRnd; varying float vA; varying float vBok; uniform float uTime, uPR, uScale, uOn, uDof, uCamD; uniform vec3 uTarget;
+      void main(){
+        // a slow drift, wrapped in a box that follows the point the camera looks at (so there are always some about)
+        vec3 p = position + vec3(.011, .017, -.008)*uTime*(.4 + aRnd.x) + .02*sin(uTime*.2*(.5 + aRnd.yzx) + aRnd.zxy*6.28);
+        p = (fract(p - uTarget/9.) - .5)*9. + uTarget;
+        vec4 mv = modelViewMatrix*vec4(p, 1.); gl_Position = projectionMatrix*mv;
+        float px = (.006 + .008*aRnd.z)*uScale/-mv.z*uPR, d0 = clamp(px, 2.2, 12.*uPR);
+        float coc = max(uDof, .009)*abs(1. + uCamD/mv.z)*uScale*uPR, drawn = min(sqrt(d0*d0 + coc*coc), 34.*uPR), f = d0/drawn;
+        float edge = smoothstep(4.5, 3.2, length(p - uTarget))*smoothstep(.35, 1.1, -mv.z);   // fade at the box's edge and right at the lens
+        vA = uOn*(.1 + .22*aRnd.y)*min(1., px*px/(d0*d0))*pow(f, 1.25)*edge; vBok = 1. - f;
+        gl_PointSize = drawn; }`,
+    fragmentShader: `varying float vA; varying float vBok;
+      void main(){ vec2 c = gl_PointCoord - .5; float d = dot(c, c)*4.; if (d > 1.) discard;
+        float a = mix((exp(-d*2.6) - .0743)/.9257, .34*smoothstep(1., .72, d)*(1. + .4*smoothstep(.3, .9, d)), smoothstep(.12, .62, vBok));
+        gl_FragColor = vec4(vec3(.78, .86, 1.), vA*a); }`,
+    transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending
+  });
+  const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = 2; scene.add(pts); MOTES.pts = pts;
 }
 
 // ---------------------------------------------------------------- Earth
@@ -1744,7 +1920,7 @@ function initParticles(){
       uLayout: U.uLayout, uR0: U.uR0, uLx: U.uLx, uGGrow: U.uGGrow, uGFlat: U.uGFlat, uGAct: U.uGAct, ...GU,
       uBrainMat: { value: brainGroup.matrixWorld }, uDnaMat: { value: dnaGroup.matrixWorld }, uGwasMat: { value: gwasGroup.matrixWorld }, uNetMat: { value: netGroup.matrixWorld }, ...NU, ...SU, ...AU, ...CU,
       uPulse: { value: pulseArr }, uNet: { value: netU.pos }, uNetId: { value: netU.id }, uNetC: { value: netU.col },
-      uReadBp: { value: 0 }, uReadOn: { value: 0 }, uNbp: { value: dna.nbp }, uLes: lesU, uCamD: { value: 5 },
+      uReadBp: { value: 0 }, uReadOn: { value: 0 }, uNbp: { value: dna.nbp }, uLes: lesU, uCamD: { value: 5 }, uDof: { value: 0 },
       uBA: { value: col(PAL.baseA) }, uBC: { value: col(PAL.baseC) }, uBG: { value: col(PAL.baseG) }, uBT: { value: col(PAL.baseT) }, uZap: { value: col(PAL.zap) },
       uLEO: { value: col(PAL.leo) }, uMEO: { value: col(PAL.meo) }, uGEO: { value: col(PAL.geo) }, uHEO: { value: col(PAL.heo) },
       uGyri: { value: col(PAL.gyri) }, uSulci: { value: col(PAL.sulci) }, uHot1: { value: col(PAL.ember) }, uHot2: { value: col(PAL.hot) },
@@ -1763,7 +1939,8 @@ function initParticles(){
       ${GLSL_LAYOUT}
       uniform int uNSat; attribute vec4 aRnd; attribute vec3 aBrain; attribute vec3 aNorm; attribute vec3 aInfo;
       attribute vec3 aDna; attribute vec3 aDnaInfo; attribute vec3 aGP; attribute vec4 aGI; attribute vec4 aN1; attribute vec4 aN2;
-      varying vec3 vC; varying float vA; varying float vRing; varying float vHalo;
+      varying vec3 vC; varying float vA; varying float vRing; varying float vHalo; varying float vBok;
+      uniform float uDof;
       vec4 orb(int x, int y){ return texelFetch(uOrb, ivec2(x, y), 0); }
       vec3 planetAt(int k){ vec4 a = orb(k, 0); float th = a.y + a.z*uNetT; return vec3(a.x*cos(th), a.x*sin(th), 0.); }
       vec3 moonAt(int i){ vec4 a = orb(i, 2); float ph = a.z + a.w*uNetT; return planetAt(int(a.x + .5)) + a.y*vec3(cos(ph), sin(ph), 0.); }
@@ -2357,17 +2534,24 @@ function initParticles(){
         sz *= 1. + .35*isF*uFocusAmt;
         // never draw a sprite smaller than ~2 device pixels: tinier points shimmer as they move across the pixel grid,
         // so small points are drawn at the floor size and dimmed by the area ratio, which keeps their brightness constant
-        float px = sz*uScale/-mv.z*uPR, drawn = clamp(px, 2.6, 18.*uPR);
-        vA *= min(1., px*px/(drawn*drawn));
+        float px = sz*uScale/-mv.z*uPR, d0 = clamp(px, 2.6, 18.*uPR);
+        vA *= min(1., px*px/(d0*d0));
+        // depth of field: away from the plane of focus (through the point the camera looks at) a point spreads into a soft disc,
+        // its light shared over the disc; the aperture uDof is set chapter by chapter
+        float coc = uDof*abs(1. + uCamD/mv.z)*uScale*uPR;
+        float drawn = min(sqrt(d0*d0 + coc*coc), 30.*uPR), f = d0/drawn;
+        vA *= f*f; vBok = 1. - f;                                          // (the same light over a larger disc: dense strands do not flare as they blur)
         gl_PointSize = drawn;
       }`,
-    fragmentShader: `varying vec3 vC; varying float vA; varying float vRing; varying float vHalo;
+    fragmentShader: `varying vec3 vC; varying float vA; varying float vRing; varying float vHalo; varying float vBok;
       void main(){ vec2 c = gl_PointCoord - .5; float d = dot(c, c)*4.; if (d > 1.) discard;
         float a;
         if (vRing > .5) a = smoothstep(.16, 0., abs(sqrt(d) - .78)) + exp(-d*14.)*.9;
         else {
           float s = 1. + 3.4*vHalo, dc = d*s*s;                            // a haloed sprite is enlarged; the core keeps its size
           a = (dc < 1. ? (exp(-dc*2.6) - .0743)/.9257 : 0.) + (exp(-d*4.) - .0183)*.2*vHalo;
+          // well out of focus: the soft point becomes a lens's disc, flat with a slightly brighter edge (the same light in all)
+          if (vBok > .12) a = mix(a, .34*smoothstep(1., .72, d)*(1. + .4*smoothstep(.3, .9, d)), smoothstep(.12, .62, vBok));
         }
         gl_FragColor = vec4(vRing > .5 ? mix(vC, vec3(1.), .35) : vC, vA*a); }`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
@@ -5939,6 +6123,7 @@ function resize(){
   camera.aspect = w / h; camera.updateProjectionMatrix();
   U.uScale.value = (h/2) / Math.tan(camera.fov/2*DEG);
   U.uPR.value = renderer.getPixelRatio();
+  lens.uniforms.uRes.value.set(w*U.uPR.value, h*U.uPR.value); lens.uniforms.uCA.value = 1.2*U.uPR.value;
   if (U.uAspect) U.uAspect.value = w / h;
   portrait = w / h < .8;
   dCos = fitDist(portrait ? 2.25 : 2.35); dEarth = fitDist(portrait ? 2.2 : EARTH_FRAME); { const w = .8*Math.tan(camera.fov/2*DEG)*camera.aspect; dEarthNear = portrait ? Math.sqrt(1 + 1/(w*w)) : dEarth; }  /* (a phone lands closer: the globe 80% of the width) */ dBrain = fitDist(BRAIN_FRAME); dDna = fitDist(DNA_FRAME); dGwas = fitDist(portrait ? 2.2 : GWAS_FRAME); dSmrt = fitDist(portrait ? 1.9 : 2.25); dSmrt0 = fitDist(portrait ? 1.72 : 1.9); dZmw = fitDist(portrait ? 1.78 : 1.62); dSort = fitDist(portrait ? 1.62 : 2.3); dAmy = fitDist(portrait ? 1.02 : 1.62); dNeu = fitDist(portrait ? 1.3 : 2.02)/.9; dChr = fitDist(portrait ? 1.82 : 1.9);
@@ -6128,14 +6313,25 @@ const tmpV = new THREE.Vector3(), tmpW = new THREE.Vector3();
 const stepUI = { to: -99 };
 let gwV = 0, prevM = new Array(10).fill(0), mAmy = 0, mSort = 0, mCell = 0, mNucl = 0, mSm = 0, mZm = 0, mGw = 0, mDna = 0, mNet = 0;
 const stageW = k => clamp(1 - Math.abs(Sd - k), 0, 1);          // how much of chapter k is on screen
+// the lens's aperture in each chapter (0 = everything sharp): the Earth, the plot and the flat map stay crisp
+const DOF = [0, .014, .017, .017, .007, .019, .012, .007, .005, .016, 0];
+// each chapter's sky: the glow behind the subject, then the colour of the clouds around it (linear light, both very dim)
+const MOOD = [[.0065, .0105, .0225, .0038, .0050, .0118], [.0115, .0065, .0165, .0085, .0050, .0140], [.0115, .0065, .0165, .0090, .0048, .0135],
+  [.0120, .0072, .0140, .0100, .0056, .0105], [.0085, .0085, .0170, .0055, .0070, .0140], [.0110, .0062, .0180, .0090, .0048, .0155],
+  [.0080, .0080, .0165, .0050, .0068, .0135], [.0075, .0080, .0165, .0045, .0062, .0135], [.0105, .0068, .0085, .0095, .0050, .0056],
+  [.0085, .0085, .0110, .0048, .0078, .0105], [.0090, .0078, .0085, .0046, .0064, .0056]];
+MOOD[-1] = [.0065, .0105, .0225, .0030, .0040, .0096];
+const MOTE = [0, .9, .5, .5, .7, 1, .9, .4, .2, 1, 0];                   // how many specks drift in each chapter
+const DT_MAX = .05;                                          // the longest step one frame may take
+let warpS = Sd, warp = 0;
 const AR_OK = [1, 1, 1, 0, 0, 1, 0, 1, 1, 1, 0]; AR_OK[-1] = 1;                            // chapters that may turn slowly on their own
 const BLOOM_BASE = [0, .02, -.16, -.08, .02, .05, .08, .08, .06, .04, .1], BLOOM_BUMP = [0, .4, .3, .35, .3, .35, .3, .15, .45, .4]; BLOOM_BASE[-1] = -.06; BLOOM_BUMP[-1] = .2;   // (no bump from the Earth to the neuron: its nucleus appears mid-way and would flash)
 renderer.setAnimationLoop(() => {
-  const tNow = performance.now(), dt = Math.min(.05, (tNow - lastT)/1000); lastT = tNow;
-  U.uTime.value += dt;
+  const tNow = performance.now(), rawMs = tNow - lastT, dt = Math.min(DT_MAX, rawMs/1000); lastT = tNow;
+  U.uTime.value += dt; lens.uniforms.uTime.value = U.uTime.value;
   runTweens(tNow);
   if (!ready){ renderGlow(); composer.render(); return; }
-  frame++;
+  frame++; if (frame > 90) govern(rawMs, tNow);
   const now = simNow(), gmst = gmstOf(now), sun = sunDir(now);
   earth.rotation.y = gmst + U.uTime.value*EARTH_SPIN; earth.updateMatrixWorld(true);   // (the real turn, and a slow visible one on top, so the Earth always turns)
   U.uSun.value.set(sun[0], sun[2], -sun[1]);
@@ -6286,6 +6482,9 @@ renderer.setAnimationLoop(() => {
     bs += .2*SU.uZF.value*stageW(ST.ZMW) + .22*sortU.uF.value*sortU.uOn.value*stageW(ST.SORT)
       + .32*stageW(ST.BRAIN)*Math.max(...netU.pos.map(q => { const a = U.uTime.value - q.w; return a < 0 || a > 5 ? 0 : Math.min(1, a/.35)*Math.exp(-a*.6); }));
     bloom.strength = bs; }   // the brain glows up as a network fires
+  // a page turning fast smears a little toward the centre of the lens and widens its fringe; the slow passages (the flight in
+  // from the cosmos, the Earth into the neuron, the tower) are left clean
+  { const rate = dt > 0 ? Math.abs(Sd - warpS)/dt : 0; warpS = Sd; warp += (((Sd > 1 && !RM) ? clamp(rate/1.4, 0, 1) : 0) - warp)*Math.min(1, dt*7); lens.uniforms.uWarp.value = warp*warp*.6; }
   brainGroup.position.y = Math.sin(U.uTime.value*.45)*.025*em*(1 - mAmy); brainGroup.updateMatrixWorld(true);
   dnaGroup.position.y = Math.sin(U.uTime.value*.4 + 1.3)*.02*ed; dnaGroup.updateMatrixWorld(true);
   gwasGroup.updateMatrixWorld(true);
@@ -6340,6 +6539,14 @@ renderer.setAnimationLoop(() => {
   updatePolymerase(dt, pMat.uniforms.uReadOn.value);
   typeU.uOn.value = Math.max(clamp((mDna - .6)/.4, 0, 1)*(1 - clamp(mNet/.3, 0, 1)), clamp((mZm - .85)/.15, 0, 1)*clamp((.15 - mSm)/.15, 0, 1)); typePts.visible = flyPts.visible = typeU.uOn.value > .002;
   pMat.uniforms.uCamD.value = camera.position.distanceTo(controls.target);
+  { let ap = 0, mo = 0; const I = SKY.uInner.value.set(0, 0, 0), C = SKY.uCloud.value.set(0, 0, 0);
+    for (let k = FIRST; k <= LAST; k++){ const w = stageW(k); if (!w) continue; const M = MOOD[k];
+      if (k >= 0){ ap += DOF[k]*w; mo += MOTE[k]*w; }
+      I.x += M[0]*w; I.y += M[1]*w; I.z += M[2]*w; C.x += M[3]*w; C.y += M[4]*w; C.z += M[5]*w; }
+    pMat.uniforms.uDof.value = ap;
+    SKY.uSpike.value = clamp(1 - Sd, 0, 1);                               // (halo and spikes only where the points are stars: round the Earth)
+    SKY.uRot.value.setFromMatrix4(camera.matrixWorld);                    // (the camera's turn: the clouds stay with the world)
+    MOTES.uOn.value = mo; MOTES.pts.visible = mo > .004; MOTES.uDof.value = ap; MOTES.uCamD.value = pMat.uniforms.uCamD.value; MOTES.uTarget.value.copy(controls.target); }
 
   if (visitor && mCell < .2 && Sd > -.02){
     tmpW.copy(visitorLocal).applyMatrix4(earth.matrixWorld);
